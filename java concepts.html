@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Provision Store - Shop</title>
+  <link rel="manifest" href="manifest.json">
+  <style>
+    body { margin:0; font-family: 'Segoe UI', Tahoma, sans-serif; background:#f9fafb; color:#111; }
+    header {
+      background:#0b132b; color:#fff; padding:1rem;
+      display:flex; justify-content:space-between; align-items:center;
+      position:sticky; top:0; z-index:1000;
+    }
+    header h2 { margin:0; font-size:1.2rem; }
+    nav { display:flex; align-items:center; gap:1rem; }
+    nav input { padding:0.5rem; border-radius:20px; border:none; outline:none; }
+    nav button { background:none; border:none; color:#fff; font-size:1.5rem; cursor:pointer; position:relative; }
+    #cart-count { background:red; border-radius:50%; padding:2px 6px; font-size:.7rem; position:absolute; top:-5px; right:-10px; }
+
+    .product-grid {
+      display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr));
+      gap:1rem; padding:1rem;
+    }
+    .product {
+      background:#fff; padding:1rem; border-radius:12px; text-align:center;
+      box-shadow:0 3px 8px rgba(0,0,0,0.1); transition:transform .2s;
+    }
+    .product:hover { transform:translateY(-5px); }
+    .product img { max-width:100%; height:160px; object-fit:cover; border-radius:8px; }
+    .product h3 { margin:.5rem 0; font-size:1rem; }
+    .product p { margin:.3rem 0; font-weight:bold; color:#0b132b; }
+    .btn {
+      background:#09a24f; color:#fff; border:none; padding:.5rem 1rem;
+      margin-top:.5rem; border-radius:8px; cursor:pointer; transition:.2s;
+    }
+    .btn:hover { background:#1e90ff; }
+
+    .taskbar {
+      position:fixed; bottom:0; left:0; width:100%; background:#0b132b;
+      display:flex; justify-content:space-around; padding:.5rem 0; color:#fff; font-size:.9rem;
+    }
+    .taskbar div { cursor:pointer; }
+
+    /* Fullscreen cart overlay */
+    #cart-overlay {
+      position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.95);
+      display:none; flex-direction:column; color:#fff; z-index:2000;
+    }
+    #cart-overlay .content {
+      background:#fff; color:#000; flex:1; margin:1rem; border-radius:12px; padding:1rem; overflow-y:auto;
+      display:flex; flex-direction:column;
+    }
+    #cart-overlay h3 { margin-top:0; }
+    #close-cart { align-self:flex-end; background:#ff4444; color:#fff; border:none; padding:.5rem 1rem; border-radius:5px; cursor:pointer; }
+    #cart-items { list-style:none; padding:0; }
+    #cart-items li { padding:.5rem 0; border-bottom:1px solid #ddd; }
+    #payment-section { margin-top:auto; padding-top:1rem; border-top:1px solid #ccc; }
+    #payment-section input {
+      width:100%; padding:.6rem; margin-top:.5rem; border:1px solid #ccc; border-radius:6px;
+    }
+    #payment-section button {
+      width:100%; padding:.7rem; margin-top:.7rem;
+      background:#09a24f; color:#fff; border:none; border-radius:6px; font-weight:bold; cursor:pointer; transition:.2s;
+    }
+    #payment-section button:hover { background:#1e90ff; }
+    #confirmation { color:green; font-weight:bold; margin-top:1rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <h2>🇺🇸🇳🇬 Provision Store</h2>
+    <nav>
+      <input type="text" id="search" placeholder="Search products..." onkeyup="filterProducts()">
+      <button onclick="toggleCart()">🛒<span id="cart-count">0</span></button>
+    </nav>
+  </header>
+
+  <main>
+    <section class="product-grid" id="product-grid"></section>
+  </main>
+
+  <div class="taskbar">
+    <div>🏬 Shop</div>
+    <div>📞 Call</div>
+    <div>💬 WhatsApp</div>
+    <div onclick="toggleCart()">🛒 Cart</div>
+  </div>
+
+  <!-- Fullscreen Cart Overlay -->
+  <div id="cart-overlay">
+    <button id="close-cart" onclick="toggleCart()">Close ✖</button>
+    <div class="content">
+      <h3>Your Cart</h3>
+      <ul id="cart-items"></ul>
+      <strong>Total: ₦<span id="cart-total">0</span></strong>
+
+      <!-- Payment Section -->
+      <div id="payment-section">
+        <h4>Proceed to Payment</h4>
+        <p>Send your total payment to:</p>
+        <p><strong>Opay Account: 080060511</strong></p>
+        <input type="text" id="payment-ref" placeholder="Enter payment reference or transaction ID">
+        <button onclick="submitPayment()">Confirm & Send Receipt on WhatsApp</button>
+        <div id="confirmation"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const products = [
+      {name:'Imported Rice', price:25000, img:'assets/rice.jpg'},
+      {name:'Vegetable Oil (5L)', price:12500, img:'assets/oil.jpg'},
+      {name:'Spaghetti Pack', price:4000, img:'assets/spaghetti.jpg'},
+      {name:'Milk Powder', price:8500, img:'assets/milk.jpg'},
+      {name:'Yam Flour', price:10000, img:'assets/flour.jpg'},
+      {name:'Beans (Oloyin)', price:15000, img:'assets/beans.jpg'},
+      {name:'Indomie Noodles (Carton)', price:7000, img:'assets/noodles.jpg'},
+      {name:'Groundnut Oil (1L)', price:2500, img:'assets/oil.jpg'},
+      {name:'Sugar (5kg)', price:6000, img:'assets/sugar.jpg'},
+      {name:'Salt (Pack)', price:500, img:'assets/salt.jpg'}
+    ];
+
+    let cart = [];
+
+    function renderProducts(list = products) {
+      const grid = document.getElementById('product-grid');
+      grid.innerHTML = '';
+      list.forEach(p => {
+        const div = document.createElement('div');
+        div.className = 'product';
+        div.innerHTML = `
+          <img src="${p.img}" alt="${p.name}">
+          <h3>${p.name}</h3>
+          <p>₦${p.price.toLocaleString()}</p>
+          <button class="btn" onclick="addToCart('${p.name}', ${p.price})">Add to Cart</button>
+        `;
+        grid.appendChild(div);
+      });
+    }
+
+    function filterProducts() {
+      const query = document.getElementById('search').value.toLowerCase();
+      const filtered = products.filter(p => p.name.toLowerCase().includes(query));
+      renderProducts(filtered);
+    }
+
+    function addToCart(name, price) {
+      cart.push({name,price});
+      updateCart();
+    }
+
+    function updateCart() {
+      document.getElementById('cart-count').innerText = cart.length;
+      const items = document.getElementById('cart-items');
+      items.innerHTML = '';
+      let total = 0;
+      cart.forEach(item => {
+        let li = document.createElement('li');
+        li.textContent = `${item.name} - ₦${item.price.toLocaleString()}`;
+        items.appendChild(li);
+        total += item.price;
+      });
+      document.getElementById('cart-total').innerText = total.toLocaleString();
+    }
+
+    function toggleCart() {
+      const overlay = document.getElementById('cart-overlay');
+      overlay.style.display = overlay.style.display === 'flex' ? 'none' : 'flex';
+    }
+
+    function submitPayment() {
+      const ref = document.getElementById("payment-ref").value;
+      if(!ref) {
+        alert("Please enter your payment reference or transaction ID.");
+        return;
+      }
+
+      // Confirmation in app
+      document.getElementById("confirmation").innerText =
+        "✅ Payment confirmed! Receipt prepared for WhatsApp.";
+
+      // Open WhatsApp with pre-filled receipt
+      const phone = "2347060538712"; // Nigeria code +234
+      const message = `Hello, I have completed my payment.%0A%0APayment Ref: ${ref}%0ATotal: ₦${document.getElementById('cart-total').innerText}%0A%0APlease confirm and send my receipt.`;
+      window.open(`https://wa.me/${phone}?text=${message}`, "_blank");
+
+      // Reset cart
+      cart = [];
+      updateCart();
+    }
+
+    renderProducts();
+  </script>
+</body>
+</html>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#09a24f">
+<script>
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("sw.js").then(() => {
+        console.log("Service Worker Registered ✅");
+      });
+    });
+  }
+</script>

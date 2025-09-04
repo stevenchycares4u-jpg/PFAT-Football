@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Provision Store - Login</title>
+  <style>
+    body {
+      margin:0;
+      font-family: 'Segoe UI', sans-serif;
+      background: linear-gradient(135deg, #0b132b, #1c2541, #3a506b);
+      min-height:100vh;
+      display:flex;
+      justify-content:center;
+      align-items:center;
+      color:#fff;
+      padding:1rem;
+    }
+    .container {
+      background:#fff;
+      color:#111;
+      padding:2rem;
+      border-radius:16px;
+      box-shadow:0 8px 25px rgba(0,0,0,0.35);
+      width:100%;
+      max-width:420px;
+      text-align:center;
+      animation: fadeIn .8s ease;
+    }
+    h2 { margin-bottom:1rem; color:#0b132b; font-size:1.8rem; }
+    input {
+      width:100%; padding:.9rem; margin:.6rem 0;
+      border:1px solid #ccc; border-radius:10px;
+      outline:none; font-size:1rem; transition:.3s;
+    }
+    input:focus {
+      border-color:#09a24f;
+      box-shadow:0 0 6px rgba(9,162,79,0.5);
+    }
+    button {
+      width:100%; padding:1rem; margin-top:1rem;
+      background:#09a24f; color:#fff; border:none;
+      border-radius:10px; cursor:pointer;
+      font-size:1rem; font-weight:bold; transition:.3s;
+    }
+    button:hover { background:#1e90ff; }
+    .toggle { margin-top:1rem; font-size:.9rem; color:#444; }
+    .toggle a { color:#09a24f; cursor:pointer; text-decoration:none; font-weight:bold; }
+    .toggle a:hover { text-decoration:underline; }
+    .preview {
+      width:80px; height:80px; border-radius:50%; object-fit:cover;
+      margin:10px auto; display:none;
+    }
+    @keyframes fadeIn {
+      from { opacity:0; transform:translateY(30px); }
+      to { opacity:1; transform:translateY(0); }
+    }
+    @media (max-width: 500px) {
+      .container { padding:1.5rem; border-radius:12px; }
+      h2 { font-size:1.5rem; }
+      input, button { font-size:.95rem; padding:.8rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container" id="form-container">
+    <h2 id="form-title">Login</h2>
+    <input type="text" id="username" placeholder="Username" required>
+    <input type="password" id="password" placeholder="Password" required>
+    <button onclick="login()">Login</button>
+    <div class="toggle">
+      Don’t have an account? <a onclick="showSignup()">Sign Up</a>
+    </div>
+  </div>
+
+  <script>
+    function showSignup() {
+      document.getElementById("form-container").innerHTML = `
+        <h2 id="form-title">Sign Up</h2>
+        <input type="text" id="new-username" placeholder="Username" required>
+        <input type="email" id="email" placeholder="Email" required>
+        <input type="password" id="new-password" placeholder="Password" required>
+        <input type="file" id="profile-pic" accept="image/*" onchange="previewPic(event)">
+        <img id="preview" class="preview">
+        <button onclick="signup()">Sign Up</button>
+        <div class="toggle">
+          Already have an account? <a onclick="showLogin()">Login</a>
+        </div>
+      `;
+    }
+
+    function showLogin() {
+      document.getElementById("form-container").innerHTML = `
+        <h2 id="form-title">Login</h2>
+        <input type="text" id="username" placeholder="Username" required>
+        <input type="password" id="password" placeholder="Password" required>
+        <button onclick="login()">Login</button>
+        <div class="toggle">
+          Don’t have an account? <a onclick="showSignup()">Sign Up</a>
+        </div>
+      `;
+    }
+
+    function previewPic(event) {
+      const img = document.getElementById("preview");
+      img.src = URL.createObjectURL(event.target.files[0]);
+      img.style.display = "block";
+    }
+
+    function signup() {
+      const username = document.getElementById("new-username").value;
+      const password = document.getElementById("new-password").value;
+      const file = document.getElementById("profile-pic").files[0];
+
+      if(!username || !password) {
+        alert("⚠️ Please fill all fields");
+        return;
+      }
+
+      if(file) {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+          localStorage.setItem("profilePic", e.target.result);
+          localStorage.setItem("user", username);
+          localStorage.setItem("pass", password);
+          alert("✅ Sign up successful! Please log in.");
+          showLogin();
+        };
+        reader.readAsDataURL(file);
+      } else {
+        localStorage.setItem("profilePic", "");
+        localStorage.setItem("user", username);
+        localStorage.setItem("pass", password);
+        alert("✅ Sign up successful! Please log in.");
+        showLogin();
+      }
+    }
+
+    function login() {
+      const username = document.getElementById("username").value;
+      const password = document.getElementById("password").value;
+      const savedUser = localStorage.getItem("user");
+      const savedPass = localStorage.getItem("pass");
+
+      if(username === savedUser && password === savedPass) {
+        alert("✅ Login successful!");
+        window.location.href = "shop.html";
+      } else {
+        alert("❌ Invalid username or password.");
+      }
+    }
+  </script>
+</body>
+</html>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#09a24f">
+<script>
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("sw.js").then(() => {
+        console.log("Service Worker Registered ✅");
+      });
+    });
+  }
+</script>

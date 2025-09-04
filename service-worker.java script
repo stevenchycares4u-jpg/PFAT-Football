@@ -1,0 +1,77 @@
+self.addEventListener('install', e => {
+  e.waitUntil(
+    caches.open('provision-store').then(cache => {
+      return cache.addAll([
+        'index.html',
+        'shop.html',
+        'manifest.json'
+      ]);
+    })
+  );
+});
+
+self.addEventListener('fetch', e => {
+  e.respondWith(
+    caches.match(e.request).then(response => response || fetch(e.request))
+  );
+});
+function submitPayment() {
+  const ref = document.getElementById("payment-ref").value;
+  if(!ref) {
+    alert("Please enter your payment reference or transaction ID.");
+    return;
+  }
+
+  // Confirmation in app
+  document.getElementById("confirmation").innerText =
+    "✅ Payment confirmed! Receipt prepared for WhatsApp.";
+
+  // Open WhatsApp with pre-filled receipt
+  const phone = "2347060538712"; // Nigeria country code added
+  const message = `Hello, I have completed my payment.\n\nPayment Ref: ${ref}\nPlease confirm and send my receipt.`;
+  window.open(`https://wa.me/${phone}?text=${encodeURIComponent(message)}`, "_blank");
+
+  // Clear cart
+  cart = [];
+  updateCart();
+}
+const CACHE_NAME = "provision-store-v1";
+const urlsToCache = [
+  "/",
+  "/index.html",
+  "/shop.html",
+  "/manifest.json"
+];
+
+// Install service worker
+self.addEventListener("install", event => {
+  event.waitUntil(
+    caches.open(CACHE_NAME).then(cache => {
+      return cache.addAll(urlsToCache);
+    })
+  );
+});
+
+// Fetch from cache first
+self.addEventListener("fetch", event => {
+  event.respondWith(
+    caches.match(event.request).then(response => {
+      return response || fetch(event.request);
+    })
+  );
+});
+
+// Activate service worker
+self.addEventListener("activate", event => {
+  event.waitUntil(
+    caches.keys().then(cacheNames => {
+      return Promise.all(
+        cacheNames.map(cache => {
+          if (cache !== CACHE_NAME) {
+            return caches.delete(cache);
+          }
+        })
+      );
+    })
+  );
+});
